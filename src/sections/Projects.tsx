@@ -1,56 +1,35 @@
 'use client';
 
-import React from 'react';
-import { workCompanies } from '@/data';
-import { useIsMobile } from '@/hooks/isMobile';
-import { useGsapStagger } from '@/hooks/useGsapReveal';
-import SysLabel from '@/components/SysLabel';
-import CompanyCard from '@/components/projects/CompanyCard';
-import CompanyCardMobile from '@/components/projects/CompanyCardMobile';
+import { localizeCompanies, ui } from '@/data';
+import { useLang } from '@/components/LangProvider';
+import Link from 'next/link';
+import SectionHead from '@/components/SectionHead';
+import ProjectCard from '@/components/ProjectCard';
 
-const Projects: React.FC = () => {
-  const isMobile = useIsMobile();
-  const listRef = useGsapStagger<HTMLDivElement>('.project-company-card', {
-    y: 50,
-    stagger: 0.2,
-    start: 'top 80%',
-  });
-
-  const totalOps = workCompanies.reduce((sum, c) => sum + c.projects.length, 0);
-
+export default function Projects() {
+  const { lang } = useLang();
+  const t = ui[lang];
+  const workCompanies = localizeCompanies(lang);
+  const all = workCompanies.flatMap(c => c.projects.map(p => ({ p, company: c.company })));
+  const featured = all.filter(({ p }) => p.featured);
   return (
     <section
-      id="projects"
-      className="flex flex-col mx-auto max-w-250 px-4 py-12 min-h-screen mt-12 overflow-hidden box-border"
+      id="proyectos"
+      className="mx-auto max-w-280 scroll-mt-18 border-t border-line px-[clamp(20px,4vw,40px)] py-[clamp(48px,8vw,96px)]"
     >
-      <div className="flex flex-col w-full mb-8">
-        <SysLabel left="// OP_RECORD" right="REGISTRO DE OPERACIONES" />
-        <div className="flex items-center w-full">
-          <span className="text-textPrimary font-mono text-lg mr-4">02.</span>
-          <h2 className="text-3xl font-bold text-white whitespace-nowrap">Proyectos</h2>
-          <div className="flex-1 h-px bg-gray-700 ml-4" />
-        </div>
-      </div>
-
-      <div ref={listRef}>
-        {workCompanies.map((company) => (
-          <div key={company.id} className="project-company-card">
-            {isMobile ? (
-              <CompanyCardMobile company={company} />
-            ) : (
-              <CompanyCard company={company} />
-            )}
-          </div>
+      <SectionHead num="02" title={t.sections.projects} lang={lang} />
+      <div className="grid gap-6 grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))]">
+        {featured.map(({ p, company }) => (
+          <ProjectCard key={p.id} p={p} company={company} />
         ))}
       </div>
-
-      <div className="mt-3 pt-2.5 border-t border-dashed border-textPrimary/15 flex justify-end">
-        <span className="font-mono text-[8px] text-textPrimary/30 tracking-[0.2em] uppercase">
-          {'// EOF · '}{totalOps}{' OPS REGISTRADAS'}
-        </span>
-      </div>
+      <Link
+        href="/proyectos"
+        className="mt-10 inline-flex items-center gap-2.5 rounded-full border border-edge px-5 py-3 text-sm transition-colors hover:border-accent hover:text-accent"
+      >
+        {t.projects.viewAll} <span className="font-jetbrains text-xs text-dim">{all.length}</span>{' '}
+        <span>→</span>
+      </Link>
     </section>
   );
-};
-
-export default Projects;
+}

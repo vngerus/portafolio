@@ -1,152 +1,194 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import Script from 'next/script';
 import { toast, Toaster } from 'sonner';
-import { useGsapReveal } from '@/hooks/useGsapReveal';
-import SysLabel from '@/components/SysLabel';
+import SectionHead from '@/components/SectionHead';
+import { catEvent } from '@/lib/cat';
+import { ui } from '@/data';
+import { useLang } from '@/components/LangProvider';
 
-interface FormState {
-  name: string;
-  email: string;
-  message: string;
-}
+const INITIAL = { name: '', email: '', message: '', website: '' }; // website = honeypot
 
-const INITIAL_FORM: FormState = { name: '', email: '', message: '' };
+const links = [
+  { name: 'GitHub', handle: '/vngerus ↗', href: 'https://github.com/vngerus' },
+  { name: 'LinkedIn', handle: '/angelsmithl ↗', href: 'https://www.linkedin.com/in/angelsmithl/' },
+  { name: 'Discord', handle: 'vngerus' },
+];
 
-const Contact: React.FC = () => {
-  const [form, setForm] = useState<FormState>(INITIAL_FORM);
+const rowCls = 'flex justify-between border-b border-line py-3.5 text-base';
+const linkRowCls = `${rowCls} transition-colors hover:text-accent`;
+const fieldCls =
+  'rounded-[10px] border border-edge bg-background px-3.5 py-3 text-[15px] text-bone outline-none placeholder:text-dim focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40';
+
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+type Turnstile = {
+  render: (el: HTMLElement, o: { sitekey: string; theme: string; callback: (t: string) => void; 'expired-callback': () => void }) => string;
+  reset: (id?: string) => void;
+};
+const getTurnstile = () => (window as unknown as { turnstile?: Turnstile }).turnstile;
+
+export default function Contact() {
+  const { lang } = useLang();
+  const t = ui[lang].contact;
+  const [form, setForm] = useState(INITIAL);
   const [loading, setLoading] = useState(false);
-  const sectionRef = useGsapReveal<HTMLElement>({ y: 40, start: 'top 80%' });
+  const [token, setToken] = useState('');
+  const boxRef = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string>(undefined);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  // fields use native validation (inline browser messages); only the captcha gates the button
+  const ready = !SITE_KEY || !!token;
+
+  const mountCaptcha = () => {
+    const ts = getTurnstile();
+    if (!SITE_KEY || !ts || !boxRef.current || widgetId.current) return;
+    widgetId.current = ts.render(boxRef.current, {
+      sitekey: SITE_KEY,
+      theme: 'dark',
+      callback: setToken,
+      'expired-callback': () => setToken(''),
+    });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name || !form.email || !form.message) {
-      toast.error('Por favor completa todos los campos.');
-      return;
-    }
+  const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm(f => ({ ...f, [e.target.name]: e.target.value }));
 
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, turnstileToken: token, lang }),
       });
-
       if (res.ok) {
-        toast.success('¡Mensaje enviado! Te responderé pronto.');
-        setForm(INITIAL_FORM);
+        toast.success(t.ok);
+        catEvent('celebrate', t.catSent);
+        setForm(INITIAL);
       } else {
-        toast.error('Ocurrió un error. Inténtalo nuevamente.');
+        const { error } = await res.json().catch(() => ({ error: '' }));
+        toast.error(error || t.fail);
+        catEvent('oops', t.catFail);
       }
     } catch {
-      toast.error('Error de conexión. Inténtalo más tarde.');
+      toast.error(t.offline);
+      catEvent('oops', t.catOffline);
     } finally {
+      // a Turnstile token is single use: get a fresh one for the next attempt
+      setToken('');
+      getTurnstile()?.reset(widgetId.current);
       setLoading(false);
     }
   };
 
   return (
-    <>
-      <Toaster position="bottom-right" theme="dark" />
-      <section
-        id="contact"
-        ref={sectionRef}
-        className="flex flex-col items-center mx-auto max-w-250 px-4 py-12 mt-12"
-      >
-        <div
-          className="w-full h-1.5 rounded-sm mb-10 opacity-40"
-          style={{
-            backgroundImage:
-              'repeating-linear-gradient(45deg, #6d448a, #6d448a 10px, #0d0b2e 10px, #0d0b2e 20px)',
-          }}
-        />
-
-        <div className="flex flex-col w-full mb-8">
-          <SysLabel left="// COMM_LINK" right="ESTABLECER CANAL SEGURO" />
-          <div className="flex items-center w-full">
-            <span className="text-textPrimary font-mono text-lg mr-4">04.</span>
-            <h2 className="text-3xl font-bold text-white whitespace-nowrap">Contacto</h2>
-            <div className="flex-1 h-px bg-gray-700 ml-4" />
+    <section
+      id="contacto"
+      className="mx-auto max-w-280 scroll-mt-18 border-t border-line px-[clamp(20px,4vw,40px)] py-[clamp(48px,8vw,96px)]"
+    >
+      <Toaster position="top-center" theme="dark" />
+      <div className="grid gap-12 grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))]">
+        <div className="flex flex-col gap-5">
+          <SectionHead num="04" title={ui[lang].sections.contact} lang={lang} />
+          <p className="max-w-[36ch] text-[17px] leading-[1.55] text-muted text-pretty">
+            {t.intro}
+          </p>
+          <div className="flex flex-col pt-3">
+            {links.map(l => {
+              const inner = (
+                <>
+                  <span>{l.name}</span>
+                  <span className="font-jetbrains text-xs text-dim">{l.handle}</span>
+                </>
+              );
+              return l.href ? (
+                <a
+                  key={l.name}
+                  href={l.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-cat={t.catFollow(l.name)}
+                  data-cat-e="🤩"
+                  className={linkRowCls}
+                >
+                  {inner}
+                </a>
+              ) : (
+                <div key={l.name} className={rowCls}>
+                  {inner}
+                </div>
+              );
+            })}
           </div>
         </div>
-
-        <div className="w-full max-w-2xl mx-auto">
-          <p className="text-gray-400 text-center mb-10 leading-relaxed">
-            ¿Tienes un proyecto en mente o simplemente quieres saludar?{' '}
-            <span className="text-textPrimary">Escríbeme</span>, estaré encantado de responder.
-          </p>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="name"
-                  className="font-mono text-[10px] text-textPrimary/70 tracking-[0.2em] uppercase"
-                >
-                  {'// Nombre'}
-                </label>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  value={form.name}
-                  onChange={handleChange}
-                  placeholder="Steve Jobs"
-                  className="bg-background-secondary border border-textSecondary rounded px-4 py-3 text-gray-200 text-sm placeholder-gray-600 focus:outline-none focus:border-textPrimary transition-colors"
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="email"
-                  className="font-mono text-[10px] text-textPrimary/70 tracking-[0.2em] uppercase"
-                >
-                  {'// Email'}
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={form.email}
-                  onChange={handleChange}
-                  placeholder="sjobs@apple.com"
-                  className="bg-background-secondary border border-textSecondary rounded px-4 py-3 text-gray-200 text-sm placeholder-gray-600 focus:outline-none focus:border-textPrimary transition-colors"
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-2">
-              <label
-                htmlFor="message"
-                className="font-mono text-[10px] text-textPrimary/70 tracking-[0.2em] uppercase"
-              >
-                {'// Mensaje'}
-              </label>
-              <textarea
-                id="message"
-                name="message"
-                value={form.message}
-                onChange={handleChange}
-                rows={6}
-                placeholder="Hola Angel, me gustaría hablar sobre..."
-                className="bg-background-secondary border border-textSecondary rounded px-4 py-3 text-gray-200 text-sm placeholder-gray-600 focus:outline-none focus:border-textPrimary transition-colors resize-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="self-start px-8 py-3 border border-textPrimary text-textPrimary font-mono text-sm rounded hover:bg-textPrimary/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? '[ Conectando... ]' : '[ Transmitir ]'}
-            </button>
-          </form>
-        </div>
-      </section>
-    </>
+        <form
+          onSubmit={onSubmit}
+          data-cat={t.catForm}
+          data-cat-e="🧐"
+          className="relative flex flex-col gap-4 rounded-[20px] border border-line bg-surface1 p-[clamp(20px,3vw,32px)]"
+        >
+          <label data-cat={t.catName} data-cat-e="😊" className="flex flex-col gap-2 text-[13px] text-muted">
+            {t.name}
+            <input name="name" required placeholder={t.phName} maxLength={80} autoComplete="name" value={form.name} onChange={onChange} className={fieldCls} />
+          </label>
+          <label data-cat={t.catEmail} data-cat-e="🤞" className="flex flex-col gap-2 text-[13px] text-muted">
+            {t.email}
+            <input
+              name="email"
+              placeholder={t.phEmail}
+              type="email"
+              inputMode="email"
+              spellCheck={false}
+              required
+              maxLength={120}
+              autoComplete="email"
+              value={form.email}
+              onChange={onChange}
+              className={fieldCls}
+            />
+          </label>
+          <label data-cat={t.catMessage} data-cat-e="🧐" className="flex flex-col gap-2 text-[13px] text-muted">
+            {t.message}
+            <textarea
+              name="message"
+              placeholder={t.phMessage}
+              rows={5}
+              required
+              maxLength={3000}
+              value={form.message}
+              onChange={onChange}
+              className={`${fieldCls} resize-y`}
+            />
+          </label>
+          {SITE_KEY && (
+            <>
+              <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" strategy="afterInteractive" onReady={mountCaptcha} />
+              <div ref={boxRef} className="flex justify-center" />
+            </>
+          )}
+          <input
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden
+            value={form.website}
+            onChange={onChange}
+            className="absolute -left-[9999px] h-0 w-0 opacity-0"
+          />
+          <button
+            type="submit"
+            data-cat={t.catSend}
+            data-cat-e="🚀"
+            disabled={loading || !ready}
+            className="mt-1 cursor-pointer rounded-full bg-accent px-5 py-3.5 text-[15px] font-medium text-background transition-colors hover:bg-[#e2b5ff] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? t.sending : t.send}
+          </button>
+        </form>
+      </div>
+    </section>
   );
-};
-
-export default Contact;
+}

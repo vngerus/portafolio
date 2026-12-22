@@ -1,203 +1,51 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { motion, AnimatePresence } from 'motion/react';
-import { useTextScramble } from '@/hooks/useTextScramble';
+import Link from 'next/link';
+import SectionLink from '@/components/SectionLink';
+import { usePathname } from 'next/navigation';
+import LangToggle from '@/components/LangToggle';
+import MobileNav from '@/components/MobileNav';
+import { useLang } from '@/components/LangProvider';
+import { ui } from '@/data';
 
-const NAV_LINKS = [
-  { label: 'Exp', num: '01', href: 'experiences' },
-  { label: 'Proyectos', num: '02', href: 'projects' },
-  { label: 'Sobre mí', num: '03', href: 'about' },
-  { label: 'Contacto', num: '04', href: 'contact' },
-];
+const ids = ['experiencia', 'proyectos', 'sobre-mi', 'contacto'];
 
-const DIGITS = '0123456789';
+export default function Header() {
+  const { lang } = useLang();
+  const pathname = usePathname();
+  const t = ui[lang].nav;
+  const items = ids.map(id => ({ id, href: `/#${id}`, label: t.items[id], cat: t.goTo(t.items[id]) }));
 
-const NavLink: React.FC<{
-  label: string;
-  num: string;
-  href: string;
-  isActive: boolean;
-  onClick: () => void;
-}> = ({ label, num, href, isActive, onClick }) => {
-  const [numDisplay, setNumDisplay] = useState(num);
-  const loopRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const countRef = useRef(0);
-
-  const onMouseEnter = () => {
-    countRef.current = 0;
-    if (loopRef.current) clearInterval(loopRef.current);
-    loopRef.current = setInterval(() => {
-      setNumDisplay(
-        num
-          .split('')
-          .map(c => (/[0-9]/.test(c) ? DIGITS[Math.floor(Math.random() * DIGITS.length)] : c))
-          .join(''),
-      );
-      countRef.current++;
-      if (countRef.current >= 10) {
-        clearInterval(loopRef.current!);
-        setNumDisplay(num);
-      }
-    }, 45);
-  };
-
-  const onMouseLeave = () => {
-    if (loopRef.current) clearInterval(loopRef.current);
-    setNumDisplay(num);
-  };
-
-  useEffect(
-    () => () => {
-      if (loopRef.current) clearInterval(loopRef.current);
-    },
-    [],
-  );
-
-  return (
-    <li className="relative">
-      <button
-        onClick={onClick}
-        onMouseEnter={onMouseEnter}
-        onMouseLeave={onMouseLeave}
-        className={`flex items-baseline gap-1.5 pb-1 transition-colors ${
-          isActive ? 'text-white' : 'text-gray-400 hover:text-white'
-        }`}
-      >
-        <span className="font-jetbrains text-sm tracking-wide">{label}</span>
-        <span
-          className="font-mono text-[10px] text-textPrimary leading-none tabular-nums"
-          suppressHydrationWarning
-        >
-          {numDisplay}
-        </span>
-      </button>
-
-      {isActive && (
-        <motion.div
-          layoutId="nav-underline"
-          className="absolute bottom-0 left-0 right-0 h-px bg-textPrimary shadow-[0_0_6px_#d28fff]"
-          transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-        />
-      )}
-    </li>
-  );
-};
-
-const Header: React.FC = () => {
-  const headerRef = useRef<HTMLElement>(null);
-  const [activeSection, setActiveSection] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
-  const logoText = useTextScramble('vngerus', 1400, 600);
-
-  useEffect(() => {
-    const el = headerRef.current;
-    if (!el) return;
-    gsap.fromTo(
-      el,
-      { y: -70, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out', delay: 0.1 },
-    );
-  }, []);
-
-  useEffect(() => {
-    const observers: IntersectionObserver[] = [];
-    NAV_LINKS.forEach(({ href }) => {
-      const el = document.getElementById(href);
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([e]) => {
-          if (e.isIntersecting) setActiveSection(href);
-        },
-        { threshold: 0.25 },
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-    return () => observers.forEach(o => o.disconnect());
-  }, []);
-
-  const scrollTo = (id: string) => {
-    setMenuOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  // Logo → top of the home page with a clean URL (no #top): scroll in place when already on "/"
+  const goTop = (e: React.MouseEvent) => {
+    if (pathname !== '/') return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.location.hash) history.replaceState(null, '', '/');
   };
 
   return (
-    <header
-      ref={headerRef}
-      className="sticky top-0 z-50 w-full backdrop-blur-md bg-background/80 border-b border-purple-900/30"
-    >
-      <nav className="flex items-center justify-between max-w-300 mx-auto px-6 py-4">
-        <button
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="font-jetbrains text-textPrimary font-bold text-xl tracking-[0.25em] hover:text-accentWhite transition-colors select-none"
-          aria-label="Inicio"
-          suppressHydrationWarning
+    <header className="sticky top-0 z-20 border-b border-line bg-background/85 backdrop-blur-md">
+      <div className="mx-auto flex max-w-280 items-center gap-3 px-[clamp(20px,4vw,40px)] py-3 sm:py-4">
+        <Link
+          href="/"
+          onClick={goTop}
+          data-cat={t.logoCat}
+          data-cat-e="😎"
+          className="font-jetbrains mr-auto text-[15px] tracking-widest text-accent sm:tracking-[0.18em]"
         >
-          {logoText}
-        </button>
-
-        <ul className="hidden md:flex items-center gap-8">
-          {NAV_LINKS.map(link => (
-            <NavLink
-              key={link.href}
-              {...link}
-              isActive={activeSection === link.href}
-              onClick={() => scrollTo(link.href)}
-            />
+          <span translate="no">vngerus</span>
+        </Link>
+        <nav className="hidden gap-7 text-sm sm:flex">
+          {items.map(i => (
+            <SectionLink key={i.id} id={i.id} data-cat={i.cat} data-cat-e="👉" className="text-muted transition-colors hover:text-bone">
+              {i.label}
+            </SectionLink>
           ))}
-        </ul>
-
-        <button
-          className="md:hidden flex flex-col gap-1.5 p-2"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Menú"
-        >
-          {[0, 1, 2].map(i => (
-            <motion.span
-              key={i}
-              animate={
-                menuOpen
-                  ? i === 0
-                    ? { rotate: 45, y: 8 }
-                    : i === 1
-                      ? { opacity: 0 }
-                      : { rotate: -45, y: -8 }
-                  : { rotate: 0, y: 0, opacity: 1 }
-              }
-              className="block w-6 h-0.5 bg-textPrimary"
-              transition={{ duration: 0.2 }}
-            />
-          ))}
-        </button>
-      </nav>
-
-      <AnimatePresence>
-        {menuOpen && (
-          <motion.ul
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="md:hidden overflow-hidden flex flex-col gap-4 px-6 py-4 border-t border-purple-900/30 bg-background"
-          >
-            {NAV_LINKS.map(({ label, num, href }) => (
-              <li key={href}>
-                <button
-                  onClick={() => scrollTo(href)}
-                  className="flex items-baseline gap-2 text-gray-300 hover:text-textPrimary transition-colors w-full text-left"
-                >
-                  <span className="font-jetbrains text-sm">{label}</span>
-                  <span className="font-mono text-[10px] text-textPrimary">{num}</span>
-                </button>
-              </li>
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
+        </nav>
+        <LangToggle />
+        <MobileNav items={items} openLabel={t.openMenu} closeLabel={t.closeMenu} />
+      </div>
     </header>
   );
-};
-
-export default Header;
+}

@@ -1,158 +1,98 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { gsap } from 'gsap';
-import { useTextScramble } from '@/hooks/useTextScramble';
-import SysLabel from '@/components/SysLabel';
+import Link from 'next/link';
+import SectionLink from '@/components/SectionLink';
+import { Mail } from 'lucide-react';
+import { cv, ui } from '@/data';
+import { GithubIcon, LinkedinIcon } from '@/components/Icons';
+import { emoteSrc } from '@/lib/emotes';
+import { useLang } from '@/components/LangProvider';
 
-const TextGenerate: React.FC<{ text: string; className?: string; delay?: number }> = ({
-  text,
-  className = '',
-  delay = 0,
-}) => (
-  <span className={className}>
-    {text.split(' ').map((word, i) => (
-      <motion.span
-        key={i}
-        className="inline-block mr-[0.25em]"
-        initial={{ opacity: 0, filter: 'blur(8px)', y: 8 }}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ delay: delay + i * 0.06, duration: 0.45, ease: 'easeOut' }}
-      >
-        {word}
-      </motion.span>
-    ))}
-  </span>
-);
+const social =
+  'flex size-10 items-center justify-center rounded-full border border-edge text-muted transition-colors hover:border-accent hover:text-accent';
+const emote = 'inline-block size-[0.85em] align-[-0.08em]';
 
-const ScrambleName: React.FC = () => {
-  const display = useTextScramble('Ángel Smith', 1100, 80);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
+export default function Hero() {
+  const { lang } = useLang();
+  const t = ui[lang].hero;
+  const wave = emoteSrc('👋');
+  const cat = emoteSrc('🐱');
   return (
-    <span
-      className="font-jetbrains tracking-wide"
-      style={{ opacity: visible ? 1 : 0, transition: 'opacity 0.05s' }}
-      suppressHydrationWarning
+    <section
+      id="top"
+      className="mx-auto max-w-280 px-[clamp(20px,4vw,40px)] pt-[clamp(72px,12vw,150px)] pb-[clamp(56px,9vw,112px)]"
     >
-      {display}
-    </span>
-  );
-};
-
-const Hero: React.FC = () => {
-  const ctaRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ctaRef.current;
-    if (!el) return;
-    gsap.fromTo(
-      el,
-      { opacity: 0, y: 20 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.6,
-        ease: 'power2.out',
-        delay: 2.2,
-      },
-    );
-  }, []);
-
-  return (
-    <section className="relative flex flex-col items-start justify-center min-h-[calc(100vh-4rem)] px-8 sm:px-12 md:px-16 lg:px-24 overflow-hidden">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 opacity-25"
-        style={{
-          background:
-            'radial-gradient(ellipse 80% 60% at 50% -20%, #6d448a55, transparent),' +
-            'radial-gradient(ellipse 60% 40% at 80% 80%, #d28fff22, transparent)',
-          animation: 'aurora 20s ease-in-out infinite alternate',
-        }}
-      />
-
-      <div className="space-y-5 max-w-2xl">
-        <motion.div
-          initial={{ opacity: 0, x: -12 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, delay: 0.05 }}
-        >
-          <SysLabel left="// SYS_INIT" right="PILOT_TERMINAL" />
-        </motion.div>
-
-        <motion.p
-          className="font-mono text-textPrimary/80 text-sm sm:text-base"
-          initial={{ opacity: 0, x: -16 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
-          <span className="text-textPrimary/40 mr-2 select-none">&gt;</span>
-          Hola, mi nombre es
-        </motion.p>
-
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-white leading-tight">
-          <ScrambleName />
-        </h1>
-
-        <h2 className="text-xl sm:text-2xl md:text-3xl font-semibold text-gray-300">
-          <TextGenerate text="[ Desarrollador Front-End ]" delay={0.9} />
-        </h2>
-
-        <div className="max-w-xl">
-          <TextGenerate
-            text="Especializado en Front, con gusto por el Back-End. Actualmente trabajando en"
-            className="text-sm sm:text-base text-gray-400 leading-relaxed"
-            delay={1.2}
-          />
-          <motion.a
-            href="https://www.booksandbits.cl"
-            target="_blank"
-            rel="noreferrer"
-            className="text-textPrimary underline hover:text-accentWhite transition-colors ml-1 text-sm sm:text-base"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2.0, duration: 0.4 }}
+      <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-5">
+          <h1
+            data-cat={t.catName}
+            data-cat-e="🤩"
+            className="text-[clamp(44px,8vw,96px)] font-semibold leading-[1.05] tracking-[-0.03em]"
           >
-            Books&Bits
-          </motion.a>
-          <motion.span
-            className="text-gray-400"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2.05, duration: 0.3 }}
+            {t.greeting}
+            {wave && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={wave} alt="" width={96} height={96} className={`ml-[0.2em] ${emote}`} />
+            )}
+            {cat && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={cat} alt="" width={96} height={96} className={`ml-[-0.05em] ${emote}`} />
+            )}
+          </h1>
+          <p
+            data-cat={t.catTagline}
+            data-cat-e="💻"
+            className="max-w-[28ch] text-[clamp(20px,2.6vw,32px)] leading-[1.3] text-muted text-pretty"
           >
-            .
-          </motion.span>
+            {t.tagline}
+          </p>
         </div>
 
-        <div ref={ctaRef} className="opacity-0 flex gap-4 pt-4">
-          <button
-            onClick={() =>
-              document.getElementById('experiences')?.scrollIntoView({ behavior: 'smooth' })
-            }
-            className="px-6 py-2.5 border border-textPrimary text-textPrimary font-mono text-sm rounded hover:bg-textPrimary/10 transition-all hover:-translate-y-0.5 active:translate-y-0"
+        <div className="flex flex-wrap items-center gap-3">
+          <SectionLink
+            id="proyectos"
+            data-cat={t.catProjects}
+            data-cat-e="🚀"
+            className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-medium text-background transition-colors hover:bg-[#e2b5ff]"
           >
-            [ Iniciar Secuencia ]
-          </button>
-          <button
-            onClick={() =>
-              document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })
-            }
-            className="px-6 py-2.5 bg-textPrimary/10 text-textPrimary font-mono text-sm rounded hover:bg-textPrimary/20 transition-all hover:-translate-y-0.5 border border-textPrimary/30"
+            {t.projects} <span aria-hidden>↓</span>
+          </SectionLink>
+          <Link
+            href="/cv"
+            data-cat={t.catCv}
+            data-cat-e="😉"
+            className="inline-flex items-center gap-2 rounded-full border border-edge px-5 py-3 text-sm transition-colors hover:border-accent hover:text-accent"
           >
-            Contacto
-          </button>
+            {t.cv} <span aria-hidden className="font-jetbrains text-[11px]">→</span>
+          </Link>
+          <span className="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden />
+          <a
+            href="https://github.com/vngerus"
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t.github}
+            data-cat={t.catGithub}
+            data-cat-e="🤩"
+            className={social}
+          >
+            <GithubIcon className="size-4" />
+          </a>
+          <a
+            href="https://www.linkedin.com/in/angelsmithl/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t.linkedin}
+            data-cat={t.catLinkedin}
+            data-cat-e="🤝"
+            className={social}
+          >
+            <LinkedinIcon className="size-4" />
+          </a>
+          <a href={`mailto:${cv.email}`} aria-label={t.mail} data-cat={t.catMail} data-cat-e="💌" className={social}>
+            <Mail className="size-4" />
+          </a>
         </div>
       </div>
     </section>
   );
-};
-
-export default Hero;
+}
